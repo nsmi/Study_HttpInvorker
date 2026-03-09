@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        =====================================================
+        クライアント側プロジェクトの Maven 設定
+        =====================================================
+        パッケージング: jar（デフォルト）
+          → スタンドアロンの Java アプリとして実行する。
+
+        【パターン1: サーバーJAR直接参照の仕組み】:
+          サーバー側を mvn install すると、ローカルMavenリポジトリに
+          「server-1.0-SNAPSHOT-classes.jar」が登録される。
+          このクライアントの pom.xml でその JAR を classifier=classes で参照する。
+          これにより UserService インターフェースと User クラスを共有できる。
+
+          前提: クライアントをビルドする前に、サーバー側で
+            cd ../server && mvn install
+          を実行しておく必要がある。
+    -->
+
+    <groupId>com.example</groupId>
+    <artifactId>client</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <maven.compiler.source>11</maven.compiler.source>
+        <maven.compiler.target>11</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- サーバーと同じ Spring バージョンを使用する -->
+        <spring.version>5.3.30</spring.version>
+    </properties>
+
+    <dependencies>
+
+        <!--
+            spring-context:
+            ClassPathXmlApplicationContext など Spring の IoC コンテナ機能を提供する。
+            cfg.xml を読み込んで Bean を取得するために必要。
+        -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!--
+            spring-web:
+            HttpInvokerProxyFactoryBean が含まれるモジュール。
+            cfg.xml でプロキシ Bean を生成するために必要。
+
+            【HttpInvokerProxyFactoryBean の仕組み】:
+              このクラスはリモートサービスへのプロキシを生成する FactoryBean。
+              FactoryBean とは、getObject() が返すオブジェクトを Bean として登録する仕組み。
+              cfg.xml で定義すると、UserService インターフェースを実装した
+              プロキシオブジェクトが Bean として登録される。
+              メソッド呼び出し時、プロキシが引数をシリアライズして HTTP POST し、
+              レスポンスをデシリアライズして戻り値として返す。
+        -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!--
+            server の classes JAR（パターン1の核心部分）:
+            classifier=classes を指定することで、
+            サーバー側の mvn install で生成された
+            「server-1.0-SNAPSHOT-classes.jar」を参照する。
+
+            この JAR には以下のクラスが含まれる:
+              - com.example.model.User         （DTO）
+              - com.example.service.UserService （インターフェース）
+              - com.example.service.UserServiceImpl （実装クラス ※クライアントは使わない）
+
+            注意: 実装クラス(UserServiceImpl)も含まれてしまうのがパターン1の欠点。
+                  実際のプロジェクトでは共通モジュールに切り出す（パターン2）のが望ましい。
+
+            前提: サーバー側で事前に「mvn install」を実行しておくこと。
+        -->
+        <dependency>
+            <groupId>com.example</groupId>
+            <artifactId>server</artifactId>
+            <version>1.0-SNAPSHOT</version>
+            <classifier>classes</classifier>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+
+            <!--
+                exec-maven-plugin:
+                Maven から Java メインクラスを直接実行するためのプラグイン。
+
+                【重要】実行コマンド:
+                  cd client
+                  mvn compile exec:java
+
+                「mvn exec:java」だけでは NG な理由:
+                  exec:java はスタンドアロンゴールであり、Maven のビルドライフサイクルを
+                  自動で実行しない。そのため src/main/resources/cfg.xml が
+                  target/classes/ にコピーされず、クラスパス上に存在しないエラーになる。
+
+                  「mvn compile exec:java」とすることで:
+                    compile フェーズ（process-resources を含む）が先に実行され、
+                    cfg.xml が target/classes/cfg.xml にコピーされてから
+                    exec:java が走るため正しく動作する。
+            -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.1.0</version>
+                <configuration>
+                    <!-- 実行するメインクラスを指定 -->
+                    <mainClass>com.example.ClientMain</mainClass>
+                </configuration>
+            </plugin>
+
+        </plugins>
+    </build>
+
+</project>

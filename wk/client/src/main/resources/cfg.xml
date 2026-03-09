@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans
+           http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!--
+        =====================================================
+        クライアント側 Spring 設定ファイル
+        =====================================================
+        このファイルは ClientMain.java の ClassPathXmlApplicationContext で読み込まれる。
+
+        定義内容:
+          HttpInvokerProxyFactoryBean を使い、リモートの UserService への
+          プロキシ Bean を生成する。
+
+        ClientMain.java からは以下のように取得できる:
+          UserService userService = ctx.getBean("userService", UserService.class);
+          → 実際には HTTP 通信するプロキシオブジェクトが返る
+    -->
+
+
+    <!--
+        HttpInvokerProxyFactoryBean:
+          Spring Remoting が提供するクラス。
+          リモートの HttpInvokerServiceExporter に接続するプロキシを生成する。
+
+          FactoryBean の仕組み:
+            Spring は id="userService" でこの Bean を登録する際、
+            HttpInvokerProxyFactoryBean#getObject() の戻り値（プロキシ）を Bean として登録する。
+            そのため ctx.getBean("userService") の型は UserService になる。
+
+          通信の仕組み:
+            userService.findAll() を呼び出すと内部で以下が起きる:
+              1. メソッド名・引数をシリアライズして RemoteInvocation オブジェクトを生成
+              2. serviceUrl に対して HTTP POST リクエストを送信
+              3. レスポンスのボディをデシリアライズして戻り値を取り出す
+              4. 呼び出し元に返す
+
+          デフォルトの HTTP 通信実装:
+            SimpleHttpInvokerRequestExecutor（java.net.HttpURLConnection を使用）。
+            Apache HttpComponents を使う場合は executor プロパティで
+            HttpComponentsHttpInvokerRequestExecutor を指定できる。
+    -->
+    <bean id="userService"
+          class="org.springframework.remoting.httpinvoker.HttpInvokerProxyFactoryBean">
+
+        <!--
+            serviceUrl: 接続先のサーバーエンドポイント URL。
+            サーバー側の HttpInvokerServiceExporter が公開している URL を指定する。
+
+            URL の構成:
+              http://localhost:8080  → Tomcat のホスト:ポート
+              /server                → WAR ファイルのコンテキストパス（WAR名に対応）
+              /userService           → HttpInvokerServiceExporter の Bean name
+
+            注意: WAR のコンテキストパスはデプロイ時の WAR ファイル名に依存する。
+                  server-1.0-SNAPSHOT.war として配置した場合は /server-1.0-SNAPSHOT になる。
+                  Tomcat の設定でコンテキストパスを /server に変更するか、
+                  WAR を server.war にリネームして配置することで /server になる。
+        -->
+        <property name="serviceUrl"
+                  value="http://localhost:8080/server/userService"/>
+
+        <!--
+            serviceInterface: プロキシが実装するインターフェースの完全修飾クラス名。
+            クライアントはこのインターフェース型として Bean を取得・利用する。
+
+            ここで指定したインターフェースが、サーバー側の serviceInterface と
+            一致している必要がある（不一致の場合は通信エラーになる）。
+        -->
+        <property name="serviceInterface"
+                  value="com.example.service.UserService"/>
+
+    </bean>
+
+</beans>

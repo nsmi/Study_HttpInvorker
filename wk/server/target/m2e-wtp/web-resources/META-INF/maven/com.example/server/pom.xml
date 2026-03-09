@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        =====================================================
+        サーバー側プロジェクトの Maven 設定
+        =====================================================
+        パッケージング: war
+          → Tomcat などのサーブレットコンテナにデプロイする WAR ファイルを生成する
+
+        ポイント（パターン1: サーバーJAR直接参照）:
+          maven-war-plugin の attachClasses=true により、
+          WARファイルとは別に「server-1.0-SNAPSHOT-classes.jar」も生成する。
+          クライアント側はこの JAR を Maven 依存として参照することで、
+          サービスインターフェース(UserService)とDTO(User)を共有できる。
+    -->
+
+    <groupId>com.example</groupId>
+    <artifactId>server</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>war</packaging>
+
+    <properties>
+        <!-- Java バージョン指定 -->
+        <maven.compiler.source>11</maven.compiler.source>
+        <maven.compiler.target>11</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- Spring Framework のバージョン -->
+        <!-- Spring 6.x では HTTP Invoker が削除されたため、5.3.x を使用する -->
+        <spring.version>5.3.30</spring.version>
+    </properties>
+
+    <dependencies>
+
+        <!--
+            spring-webmvc:
+            DispatcherServlet や各種 MVC コンポーネントを含む。
+            spring-web / spring-context / spring-beans / spring-core も推移的に含まれる。
+            HttpInvokerServiceExporter は spring-web に含まれる。
+        -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!--
+            javax.servlet-api:
+            DispatcherServlet が実装する HttpServlet の基底クラスを提供する。
+            scope=provided → サーブレットコンテナ(Tomcat等)が実行時に提供するため、
+            WARには含めない。
+        -->
+        <dependency>
+            <groupId>javax.servlet</groupId>
+            <artifactId>javax.servlet-api</artifactId>
+            <version>4.0.1</version>
+            <scope>provided</scope>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+
+            <!--
+                maven-war-plugin:
+                WAR ファイルの生成を制御するプラグイン。
+
+                attachClasses=true を設定することで、
+                WAR ファイルとは別に「server-1.0-SNAPSHOT-classes.jar」を生成する。
+                このJARをクライアント側が参照することで、
+                UserService インターフェースと User DTO を共有できる（パターン1の核心）。
+
+                mvn install 後、ローカルのMavenリポジトリに以下が登録される:
+                  - server-1.0-SNAPSHOT.war
+                  - server-1.0-SNAPSHOT-classes.jar （classifier=classes）
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.3.2</version>
+                <configuration>
+                    <!-- クラスJARもWARとは別途生成する -->
+                    <attachClasses>true</attachClasses>
+                </configuration>
+            </plugin>
+
+        </plugins>
+    </build>
+
+</project>

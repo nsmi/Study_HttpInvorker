@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans
+           http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!--
+        =====================================================
+        サーバー側 Spring 設定ファイル
+        =====================================================
+        このファイルは DispatcherServlet の contextConfigLocation として
+        web.xml から読み込まれる。
+
+        定義内容:
+          1. UserServiceImpl を Spring Bean として登録
+          2. HttpInvokerServiceExporter でサービスをHTTP公開
+    -->
+
+
+    <!-- =====================================================
+         1. サービス実装クラスの Bean 定義
+         ===================================================== -->
+
+    <!--
+        userService Bean:
+          UserServiceImpl のインスタンスを Spring IoC コンテナに登録する。
+          HttpInvokerServiceExporter から参照（注入）される。
+
+          id="userService" はこの Bean の識別子。
+          HttpInvokerServiceExporter の service プロパティで参照する際に使用する。
+    -->
+    <bean id="userService" class="com.example.service.UserServiceImpl"/>
+
+
+    <!-- =====================================================
+         2. HTTP Invoker によるサービス公開
+         ===================================================== -->
+
+    <!--
+        HttpInvokerServiceExporter:
+          Spring Remoting が提供するクラス。
+          指定した Spring Bean を HTTP 経由で呼び出せるエンドポイントとして公開する。
+
+          仕組み:
+            クライアントから HTTP POST リクエストが届くと、
+            リクエストボディに含まれるシリアライズされたメソッド呼び出し情報を
+            デシリアライズし、対象の Bean のメソッドを実行する。
+            戻り値はシリアライズされて HTTP レスポンスとして返される。
+
+          name="/userService":
+            Bean の name 属性にスラッシュ始まりのパスを指定することで、
+            DispatcherServlet がこの Bean を URL パスにマッピングする。
+            → DispatcherServlet の URL マッピングが "/" の場合、
+              http://localhost:8080/{コンテキストパス}/userService
+              へのリクエストがこの Bean に届く。
+
+          HttpInvokerServiceExporter は HttpRequestHandler を実装しており、
+          DispatcherServlet の HttpRequestHandlerAdapter が自動的にルーティングする。
+    -->
+    <bean name="/userService"
+          class="org.springframework.remoting.httpinvoker.HttpInvokerServiceExporter">
+
+        <!--
+            service: 公開する Spring Bean を参照する。
+            ref="userService" で上で定義した UserServiceImpl Bean を注入する。
+        -->
+        <property name="service" ref="userService"/>
+
+        <!--
+            serviceInterface: 公開するインターフェースの完全修飾クラス名。
+            クライアントはこのインターフェースを通じてリモート呼び出しを行う。
+            実装クラス(UserServiceImpl)ではなくインターフェースを指定することで
+            クライアントに実装の詳細を隠蔽できる。
+        -->
+        <property name="serviceInterface" value="com.example.service.UserService"/>
+
+    </bean>
+
+</beans>
